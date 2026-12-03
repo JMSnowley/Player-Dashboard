@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2211%22%20fill%3D%22%23080a0d%22/%3E%3Cpolygon%20points%3D%2224%2C9%2037%2C16%2037%2C32%2024%2C39%2011%2C32%2011%2C16%22%20fill%3D%22rgba%280%2C212%2C255%2C0.35%29%22%20stroke%3D%22%2300d4ff%22%20stroke-width%3D%223.4%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <title>PLYRDASH</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Black+Ops+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Black+Ops+One&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#080a0d;--surface:#0e1117;--surface2:#151921;--surface3:#1c2230;--border:#1e2736;--border2:#263044;--text:#dce4f0;--muted:#566880;--muted2:#8a9bb0;--accent:#00d4ff;--accent-dim:rgba(0,212,255,0.07);--accent-border:rgba(0,212,255,0.18);--gold:#f5c842;--gold-dim:rgba(245,200,66,0.08);--green:#00e599;--green-dim:rgba(0,229,153,0.08);--red:#ff4d6a;--red-dim:rgba(255,77,106,0.08);--orange:#ff8c42;--neon:#39ff14;--neon-dim:rgba(57,255,20,0.07);--neon-glow:rgba(57,255,20,0.4);
 /* Theme toggle */
@@ -463,22 +464,21 @@ mark{background:rgba(0,212,255,.18);color:var(--accent);border-radius:2px;paddin
 <div class="topbar">
   <div class="pwd-gate" id="pwdGate">
   <div class="pwd-box">
+    <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true" style="display:block;margin:0 auto 10px"><polygon points="24,4 41.3,14 41.3,34 24,44 6.7,34 6.7,14" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/><polygon points="24,11 36,17.5 33,32 24,38.5 13,31 15,18" fill="var(--accent)" fill-opacity="0.28" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="11" r="2.4" fill="var(--neon)"/><circle cx="36" cy="17.5" r="2.4" fill="var(--accent)"/><circle cx="33" cy="32" r="2.4" fill="var(--accent)"/><circle cx="24" cy="38.5" r="2.4" fill="var(--accent)"/><circle cx="13" cy="31" r="2.4" fill="var(--accent)"/><circle cx="15" cy="18" r="2.4" fill="var(--accent)"/></svg>
     <div class="pwd-title">PLYRDASH</div>
     <div class="pwd-sub">Enter password to continue</div>
     <input class="pwd-input" id="pwdInput" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')checkPwd()"/>
     <button class="pwd-btn" onclick="checkPwd()">UNLOCK</button>
   </div>
 </div>
-<div class="logo" style="display:flex;align-items:center;gap:7px;padding:0 2px">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="24" height="24" rx="5" fill="var(--accent)"/>
-      <circle cx="12" cy="12" r="6.5" stroke="rgba(0,0,0,0.7)" stroke-width="1.2" fill="none"/>
-      <line x1="12" y1="5.5" x2="12" y2="18.5" stroke="rgba(0,0,0,0.7)" stroke-width="1.2" stroke-linecap="round"/>
-      <line x1="5.5" y1="12" x2="18.5" y2="12" stroke="rgba(0,0,0,0.7)" stroke-width="1.2" stroke-linecap="round"/>
-      <circle cx="12" cy="12" r="2.2" fill="rgba(0,0,0,0.8)"/>
-      <circle cx="12" cy="12" r="1" fill="var(--accent)"/>
+<div class="logo" style="display:flex;align-items:center;gap:9px;padding:0 2px;text-shadow:none;color:var(--text)">
+    <svg width="28" height="28" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <polygon points="24,4 41.3,14 41.3,34 24,44 6.7,34 6.7,14" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="24,11 36,17.5 33,32 24,38.5 13,31 15,18" fill="var(--accent)" fill-opacity="0.28" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="24" cy="11" r="2.4" fill="var(--neon)"/>
+      <circle cx="36" cy="17.5" r="2.4" fill="var(--accent)"/><circle cx="33" cy="32" r="2.4" fill="var(--accent)"/><circle cx="24" cy="38.5" r="2.4" fill="var(--accent)"/><circle cx="13" cy="31" r="2.4" fill="var(--accent)"/><circle cx="15" cy="18" r="2.4" fill="var(--accent)"/>
     </svg>
-    <span style="font-family:'Archivo Black',sans-serif;font-size:13px;letter-spacing:2px;font-weight:900">PLYRDASH</span>
+    <span style="font-family:'Space Grotesk',sans-serif;font-size:15px;letter-spacing:3px;font-weight:700;color:var(--text)">PLYRDASH</span>
   </div>
   <div class="tb-div"></div>
   <div class="tb-status"><div class="sdot" id="sheetDot"></div><span id="sheetStatus">Not connected</span></div>
