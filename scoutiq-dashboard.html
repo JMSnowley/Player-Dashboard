@@ -1656,9 +1656,9 @@ async function saveToGitHub(){
   };
 
   let lastErr;
-  for(let attempt=1;attempt<=3;attempt++){
+  for(let attempt=1;attempt<=6;attempt++){
     try{
-      if(attempt>1) await new Promise(r=>setTimeout(r,3000*attempt));
+      if(attempt>1) await new Promise(r=>setTimeout(r,2500*attempt+Math.random()*2000));
       const commitSha=await buildCommit();
       const updateR=await fetch(api('git/refs/heads/'+branch),{method:'PATCH',headers,body:JSON.stringify({sha:commitSha})});
       if(updateR.ok){ setSyncStatus('saved'); showToast('Saved — viewers will see updates shortly','success'); return; }
@@ -1741,9 +1741,9 @@ async function savePhysicalDB(){
 
   // Retry loop: up to 3 attempts, re-building commit from fresh ref each time
   let lastErr;
-  for(let attempt=1;attempt<=3;attempt++){
+  for(let attempt=1;attempt<=6;attempt++){
     try{
-      if(attempt>1) await new Promise(r=>setTimeout(r,1500*attempt));
+      if(attempt>1) await new Promise(r=>setTimeout(r,2500*attempt+Math.random()*2000));
       const commitSha=await buildCommit();
       const updateR=await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/heads/${branch}`,{method:'PATCH',headers,body:JSON.stringify({sha:commitSha})});
       if(updateR.ok){ console.log('physical_db.json saved (attempt '+attempt+')'); return; }
@@ -5593,7 +5593,7 @@ async function loadBadgeMap(){
 function scheduleBadgeMapSave(){
   if(!GH.token||!_badgeMapDirty) return;
   clearTimeout(_badgeSaveTimer);
-  _badgeSaveTimer=setTimeout(async()=>{
+  _badgeSaveTimer=setTimeout(()=>queueGitHubSave(async()=>{
     try{
       const cleanMap=Object.fromEntries(Object.entries(BADGE_MAP).filter(([,v])=>v&&v!=='loading'));
       const payload=JSON.stringify(cleanMap,null,2);
@@ -5609,10 +5609,10 @@ function scheduleBadgeMapSave(){
       const newTreeSha=(await treeR.json()).sha;
       const newCommitR=await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits`,{method:'POST',headers,body:JSON.stringify({message:'Badge map update',tree:newTreeSha,parents:[tipSha]})});
       const newCommitSha=(await newCommitR.json()).sha;
-      await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/heads/${branch}`,{method:'PATCH',headers,body:JSON.stringify({sha:newCommitSha})});
-      _badgeMapDirty=false;
+      const _ur=await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/heads/${branch}`,{method:'PATCH',headers,body:JSON.stringify({sha:newCommitSha})});
+      if(_ur.ok) _badgeMapDirty=false;
     }catch(e){ console.warn('Badge map save failed',e); }
-  },5000);
+  }),5000);
 }
 
 function normClub(s){
