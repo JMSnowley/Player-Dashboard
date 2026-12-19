@@ -1013,6 +1013,11 @@ mark{background:rgba(0,212,255,.18);color:var(--accent);border-radius:2px;paddin
       <div class="modal-sec-title">Season</div>
       <div class="fg"><select id="physCapSeason" style="width:100%"></select></div>
     </div>
+    <div class="modal-sec">
+      <div class="modal-sec-title">Sheet tab to read</div>
+      <div class="fg"><input type="text" id="physCapTab" style="width:100%" placeholder="PHYSICAL WINTER"></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">Must contain ONLY this season's rows. Everything in the tab is saved under the season selected above.</div>
+    </div>
     <div id="physCapProgWrap" style="display:none;margin-bottom:10px">
       <div class="prog-lbl" id="physCapProgLbl">Reading sheet…</div>
       <div class="prog-bar"><div class="prog-fill" id="physCapProgFill" style="width:0%"></div></div>
@@ -3703,21 +3708,30 @@ function physPct(p){
   return PHYS_PCT_CACHE[p.id];
 }
 
+// Position a snapshot's player held IN THAT SEASON (falls back to the current position)
+function physPosFor(player,season){
+  if(normSeason(player.season)===normSeason(season)) return player.pos;
+  const e=seasonEntry(player,season);
+  return (e&&e.pos)||player.pos;
+}
+// PERCENTILE POOL RULE: every percentile and physical score is ranked against ALL matched, scored
+// physical snapshots from EVERY season, grouped by position (all midfielders together). Never per season or per league.
 function buildPhysPercentileCache(){
   PHYS_PCT_CACHE={};PHYS_PCT_SEASON={};window._physIdxVer=(window._physIdxVer||0)+1;window._spVer=(window._spVer||0)+1;
   if(!PHYS.snapshots.length||!ST.players.length) return;
 
   const _plById={};ST.players.forEach(x=>{_plById[x.id]=x;});
-  // Build positional pools per season
-  const poolMap={}; // 'season::poolKey' → [snap]
+  // Build positional pools across ALL seasons
+  const poolMap={}; // poolKey → [snap]
   PHYS.snapshots.forEach(s=>{
     if(!s.matchedPlayerId||!s.physicalScore) return;
     const p=_plById[s.matchedPlayerId];
-    if(!p||PHYS_EXCLUDED.includes(p.pos)) return;
-    const poolKey=PHYS_MF_POSITIONS.includes(p.pos)?'MF':p.pos;
-    const k=normSeason(s.season)+'::'+poolKey;
+    if(!p) return;
+    const sPos=physPosFor(p,s.season);
+    if(PHYS_EXCLUDED.includes(sPos)) return;
+    const k=PHYS_MF_POSITIONS.includes(sPos)?'MF':sPos;
     if(!poolMap[k]) poolMap[k]=[];
-    poolMap[k].push({snap:s,pos:p.pos});
+    poolMap[k].push({snap:s,pos:sPos});
   });
 
   // For each pool, compute percentile ranks for all metrics
@@ -4267,6 +4281,7 @@ function setPhysSeasonType(type){
   sel.innerHTML=seasons.map(s=>`<option value="${s}">${s}</option>`).join('');
   // Default: 26/27 for winter, 2026 for summer
   sel.value=type==='winter'?'26/27':'2026';
+  const _tb=document.getElementById('physCapTab'); if(_tb) _tb.value=type==='winter'?'PHYSICAL WINTER':'PHYSICAL SUMMER';
   // Style buttons
   document.getElementById('physSeasonTypeWinter').className='btn '+(type==='winter'?'btn-gold':'btn-ghost')+' ';
   document.getElementById('physSeasonTypeSummer').className='btn '+(type==='summer'?'btn-gold':'btn-ghost')+' ';
@@ -4307,7 +4322,7 @@ async function runPhysCapture(){
   const pf=document.getElementById('physCapProgFill');
   const pl=document.getElementById('physCapProgLbl');
   const season=document.getElementById('physCapSeason').value;
-  const tabName=_physSeasonType==='winter'?'PHYSICAL WINTER':'PHYSICAL SUMMER';
+  const tabName=((document.getElementById('physCapTab')||{}).value||'').trim()||(_physSeasonType==='winter'?'PHYSICAL WINTER':'PHYSICAL SUMMER');
   btn.disabled=true; pw.style.display='block'; pf.style.width='10%';
   pl.textContent='Reading '+tabName+'…';
 
@@ -4370,7 +4385,9 @@ async function runPhysCapture(){
     merged.forEach(p=>{
       // Check if snapshot already exists for this skillcornerId+season
       const existing=PHYS.snapshots.findIndex(s=>
-        s.skillcornerId===p.skillcornerId && s.season===season
+        s.season===season && (p.skillcornerId!=null
+          ? s.skillcornerId===p.skillcornerId
+          : (s.skillcornerId==null&&s.shortName===p.shortName&&s.birthdate===p.birthdate))
       );
       const snap={
         id: existing>=0 ? PHYS.snapshots[existing].id : 'phys_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
@@ -4580,6 +4597,7 @@ function renderPhysMatchBody(wyscoutPlayers){
         onclick="selectPhysMatch('${player.id}','${snap.id}')">
         <div style="flex:1;min-width:0;overflow:hidden">
           <span style="font-weight:600;font-size:11px">${snap.fullName}</span>
+          <span style="color:var(--accent);font-size:9px;margin-left:4px;font-family:JetBrains Mono,monospace">${snap.season}</span>
           <span style="color:var(--muted2);font-size:9px;margin-left:4px">${snap.birthdate||''}</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
@@ -4611,10 +4629,16 @@ function renderPhysMatchBody(wyscoutPlayers){
 }
 
 // Find physical snapshots that could match a given Wyscout player
+// A physical snapshot may only attach to a player who has a record in that snapshot's season
+// (their current record, or an earlier-season entry in their history).
+function physSeasonOK(snap,player){
+  return normSeason(snap.season)===normSeason(player.season)||!!seasonEntry(player,snap.season);
+}
 function findPhysSnapsForPlayer(player){
   // If player already has a stored Skillcorner ID, find that snap directly first
   if(player.skillcornerId){
-    const direct=PHYS.snapshots.find(s=>s.skillcornerId===player.skillcornerId);
+    // The snapshot for THIS record's season only (a player has one snapshot per season)
+    const direct=PHYS.snapshots.find(s=>s.skillcornerId===player.skillcornerId&&normSeason(s.season)===normSeason(player.season));
     if(direct){
       const isTaken=direct.matchedPlayerId&&direct.matchedPlayerId!==player.id;
       return[{snap:direct,confidence:'high',reason:'Stored Skillcorner ID match'+(isTaken?' ⚠ currently linked to another':'')}];
@@ -4626,6 +4650,8 @@ function findPhysSnapsForPlayer(player){
   // All snaps are candidates — matched ones shown with 'taken' warning
   const eligibleSnaps=PHYS.snapshots;
   eligibleSnaps.forEach(snap=>{
+    if(!physSeasonOK(snap,player)) return;
+    if(snap.matchedPlayerId===player.id&&normSeason(snap.season)!==normSeason(player.season)) return;
     const sn=normPhys(snap.shortName);
     const fn=normPhys(snap.fullName);
     const snInPn=sn&&pn.includes(sn);
@@ -4651,7 +4677,8 @@ function findPhysSnapsForPlayer(player){
     candidates.push({snap,confidence,reason});
   });
   const order={high:0,medium:1};
-  return candidates.sort((a,b)=>order[a.confidence]-order[b.confidence]);
+  const sameSeason=c=>normSeason(c.snap.season)===normSeason(player.season)?0:1;
+  return candidates.sort((a,b)=>order[a.confidence]-order[b.confidence]||sameSeason(a)-sameSeason(b));
 }
 
 
@@ -4728,7 +4755,7 @@ async function runAutoMatch(){
     const chunk=unmatched.slice(i,i+CHUNK);
     chunk.forEach(player=>{
       // ── Step 1: Stored Skillcorner ID (highest confidence) ────────
-      if(player.skillcornerId&&scIdIndex[player.skillcornerId]){
+      if(player.skillcornerId&&scIdIndex[player.skillcornerId]&&physSeasonOK(scIdIndex[player.skillcornerId],player)){
         _physMatchDecisions[player.id]=scIdIndex[player.skillcornerId].id;
         idCount++; autoCount++; return;
       }
@@ -4744,8 +4771,8 @@ async function runAutoMatch(){
       const pShort=pParts.length>=2
         ?pParts[0].charAt(0)+' '+pParts.slice(1).join(' ')  // "mitchel frame" → "m frame"
         :pn;
-      const snCandidates=shortNameExact[pShort]||
-        shortNameExact[normPhys(player.name.replace(/^(\S).*?\s/,'$1. '))];  // try "M. Frame" form too
+      const snCandidates=(shortNameExact[pShort]||
+        shortNameExact[normPhys(player.name.replace(/^(\S).*?\s/,'$1. '))]||[]).filter(sn=>physSeasonOK(sn,player));  // try "M. Frame" form too, season-valid only
       if(snCandidates&&snCandidates.length===1){
         // Unique shortName match — verify with birthdate if available
         const snap=snCandidates[0];
@@ -4787,6 +4814,7 @@ async function runAutoMatch(){
       });
       let bestSnap=null;
       pool.forEach(snap=>{
+        if(!physSeasonOK(snap,player)) return;
         const sn=normPhys(snap.shortName||'');
         const fn=normPhys(snap.fullName||'');
         const nameMatch=
@@ -4846,16 +4874,20 @@ async function savePhysMatchResults(){
 // ═══════════════════════════════════
 
 function computeAndApplyPhysical(){
+  // Pool = ALL matched snapshots from EVERY season, by position (midfielders together). Not per season, not per league.
+  const _byId={};ST.players.forEach(x=>{_byId[x.id]=x;});
   const pools={};
   const MF_POOL=[];
   PHYS.snapshots.forEach(snap=>{
     if(!snap.matchedPlayerId) return;
-    const player=ST.players.find(p=>p.id===snap.matchedPlayerId);
-    if(!player||PHYS_EXCLUDED.includes(player.pos)) return;
-    if(snap.season!==player.season) return;
-    snap._pos=player.pos;
-    if(PHYS_MF_POSITIONS.includes(player.pos)) MF_POOL.push(snap);
-    else{ if(!pools[player.pos]) pools[player.pos]=[]; pools[player.pos].push(snap); }
+    const player=_byId[snap.matchedPlayerId];
+    if(!player) return;
+    const sPos=physPosFor(player,snap.season);
+    if(PHYS_EXCLUDED.includes(sPos)) return;
+    snap._pos=sPos;
+    snap._inSeason=snap.season===player.season;
+    if(PHYS_MF_POSITIONS.includes(sPos)) MF_POOL.push(snap);
+    else{ if(!pools[sPos]) pools[sPos]=[]; pools[sPos].push(snap); }
   });
   if(MF_POOL.length) pools['MF']=MF_POOL;
 
@@ -4887,7 +4919,10 @@ function computeAndApplyPhysical(){
     if(!rawScores.length) return;
     const minR=Math.min(...rawScores),maxR=Math.max(...rawScores);
     pool.forEach(snap=>{
-      if(snap._rawScore==null){snap.physicalScore=null;return;}
+      if(snap._rawScore==null){ if(snap._inSeason) snap.physicalScore=null; return; }
+      // A past-season snapshot that already has a score keeps it (its rating adjustment is baked into that season's history);
+      // it still counts in the pool. Current-season snapshots, and past ones never scored, get (re)scored.
+      if(!snap._inSeason&&snap.physicalScore!=null) return;
       snap.physicalScore=Math.round((maxR===minR?70:40+((snap._rawScore-minR)/(maxR-minR))*60)*10)/10;
     });
   });
@@ -4896,7 +4931,7 @@ function computeAndApplyPhysical(){
   let applied=0;
   PHYS.snapshots.forEach(snap=>{
     if(!snap.matchedPlayerId||snap.physicalScore==null) return;
-    const player=ST.players.find(p=>p.id===snap.matchedPlayerId);
+    const player=_byId[snap.matchedPlayerId];
     if(!player||PHYS_EXCLUDED.includes(player.pos)||snap.season!==player.season) return;
     const ratingWeight=PHYS_RATING_WEIGHT[player.pos]||0;
     if(!ratingWeight) return;
